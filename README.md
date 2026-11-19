@@ -1,0 +1,107 @@
+# 🍽️ Bangalore Restaurant Price Prediction
+
+A machine-learning project that **predicts the price of a meal at Bangalore restaurants** (regression) and **recommends restaurants that fit a user's budget** (classification + filtering), with a Streamlit web app.
+
+> Bangalore has hundreds of areas and thousands of restaurants, and people are often unsure where to eat within their budget. Given an area, cuisine, restaurant type, rating and group size, this system predicts the bill and suggests suitable restaurants.
+
+## Features
+- **Price prediction (regression):** predicts the price for two people from area, rating, cuisines, restaurant type and veg/non-veg.
+- **Any group size:** scales the prediction to 1, 3, 5, 6 ... persons (per-person cost, total bill and a likely range).
+- **Price-band classification:** Budget / Mid-range / Premium / Luxury.
+- **Budget-based recommender:** enter a total budget and number of persons, then customise area, cuisine, type, veg-only and minimum rating. Each result gets a value-for-money tag.
+- **Streamlit app** with three tabs (predict, find restaurants, model results).
+
+## Dataset
+`data/Bangalore_Restaurants_Master_1887.csv` - 1,887 hand-collected Bangalore restaurants.
+
+| Column | Meaning |
+|---|---|
+| Name of the restaurant | Restaurant name (not used as a model feature) |
+| Area | Locality in Bangalore |
+| Rating | Rating at the time of collection |
+| Cuisine | Comma-separated cuisines |
+| restaurant_type | Casual Dining, Quick Bites, Cafe, Resto Bar, Fine Dining, ... |
+| Veg or Non Veg | Veg / Nonveg |
+| Price_Per_2 | **Target** - approximate cost for two people (Rs) |
+
+**Cleaning done in the notebook:** two rows had the price typed into the Veg/Non-Veg column (fixed), five rows had no price (dropped), 18 missing ratings (median-imputed inside the pipeline), inconsistent labels merged (`Casual dining`, `Continenta`, `Burger`/`Burgers`, ...). 1,882 restaurants remain.
+
+## Approach
+1. **Features:** rating, number of cuisines, one-hot area / type / veg, and multi-hot columns for the 63 most common cuisines.
+2. **Pipelines:** all preprocessing lives inside scikit-learn pipelines, so nothing leaks from the test set.
+3. **Regression models:** Linear, Polynomial, Decision Tree Regressor, KNN Regressor (+ Ridge). Tuned with 5-fold cross-validation, scored on a held-out 20% test set.
+4. **Classification models:** Decision Tree, KNN, Naive Bayes (+ Logistic Regression) on four price bands.
+5. **Robustness check:** a split by restaurant name, so chains such as Empire or Domino's never appear in both train and test.
+6. **No XGBoost / Random Forest**, by design.
+
+## Results (held-out test set, random_state = 42)
+
+**Regression - price for two** (baseline = always predict the median: MAE Rs 696, R² -0.03)
+
+| Model | Best settings | Test MAE (Rs) | Test RMSE (Rs) | Test R² |
+|---|---|---|---|---|
+| **KNN Regressor** | k = 3, distance-weighted | **166** | **267** | **0.899** |
+| Decision Tree Regressor | min_samples_leaf = 3 | 174 | 299 | 0.873 |
+| Ridge Regression | alpha = 1 | 245 | 321 | 0.853 |
+| Linear Regression | - | 244 | 321 | 0.853 |
+| Polynomial Regression | degree 2 | 243 | 320 | 0.854 |
+
+**Classification - price band**
+
+| Model | Accuracy | Macro-F1 | Within-one-band accuracy |
+|---|---|---|---|
+| **KNN Classifier** (k = 5, distance) | **0.854** | **0.841** | 0.995 |
+| Logistic Regression (extra) | 0.833 | 0.811 | 0.992 |
+| Decision Tree Classifier | 0.817 | 0.801 | 0.992 |
+| Naive Bayes | 0.814 | 0.780 | 0.995 |
+
+**Observations**
+- Restaurant type and veg/non-veg drive price most; rating alone is only weakly related to price (correlation about 0.17).
+- KNN and the Decision Tree beat the linear family because price depends on *combinations* of features (type + veg + cuisine), which linear models cannot capture.
+- Polynomial regression does not clearly beat linear regression: only two features are numeric, so polynomial terms have little to work with. The degree curve in the notebook shows this.
+- On the chain-aware split, KNN still scores MAE about Rs 165 (R² 0.889), so the result is not explained by repeated chains.
+
+## Group-size assumption
+The dataset records the cost **for two**. For *n* people the app uses:
+
+`per person = price for two / 2`, `total bill = per person x n`
+
+The dataset has no group-size information, so this is an assumption; real bills vary with drinks, sharing and starters. The app therefore also shows a range based on the model's typical error.
+
+## Project structure
+```
+.
+├── app.py                                        # Streamlit app
+├── restaurant_utils.py                           # cleaning, features, pipelines, recommender (shared)
+├── Bangalore_Restaurant_Price_Prediction.ipynb   # full workflow: EDA -> models -> evaluation (Colab)
+├── requirements.txt
+├── data/
+│   ├── Bangalore_Restaurants_Master_1887.csv     # raw dataset
+│   └── restaurants_clean.csv                     # generated by the notebook
+└── models/
+    └── meta.json                                 # chosen models, settings, score tables (generated)
+```
+
+## How to run
+
+**1. Train (Google Colab).** Open the notebook in Colab, run all cells and upload `Bangalore_Restaurants_Master_1887.csv` when asked. The last cells download `restaurants_clean.csv`, `restaurant_utils.py` and `models/meta.json`.
+
+**2. Run the app locally.**
+```bash
+git clone <your-repo-url>
+cd <your-repo-folder>
+pip install -r requirements.txt
+streamlit run app.py
+```
+The app rebuilds the models from `data/restaurants_clean.csv` and `models/meta.json` in a few seconds, so there are no pickle files and no scikit-learn version problems.
+
+**3. Deploy for free.** Push the repo to GitHub, then create an app on [Streamlit Community Cloud](https://streamlit.io/cloud) with `app.py` as the main file.
+
+## Limitations and future work
+- Prices and ratings are a snapshot from one point in time; refresh the data periodically.
+- "Cost for two" is approximate and does not include taxes, drinks or festival pricing.
+- The value-for-money tag is a rough hint: it compares each price with an out-of-fold model prediction.
+- Ideas: add opening hours, number of reviews and a distance-from-user feature; collect group-size bills to model group spending properly.
+
+## Tech stack
+Python, pandas, NumPy, scikit-learn, matplotlib, seaborn, Streamlit.
