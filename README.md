@@ -1,6 +1,6 @@
 # 🍽️ BiteBudget — Bangalore Restaurant Price Prediction
 
-**Built by Pulusu Venkata Naga Varshith**
+**Developed by Pulusu Venkata Naga Varshith**
 
 A machine-learning web application that **predicts the price of a meal at Bangalore restaurants** (regression) and **recommends restaurants that fit a user's budget** (classification + smart filtering), built with Python, scikit-learn, and Streamlit.
 
