@@ -10,6 +10,7 @@ from restaurant_utils import (
     BAND_LABELS,
     make_features,
     make_user_row,
+    predict_band,
     recommend_restaurants,
     round10,
     round50,
@@ -422,6 +423,7 @@ with st.sidebar:
             "🕘 History",
             "📊 Model Insights"
         ],
+        key="navigation",
         label_visibility="collapsed"
     )
 
@@ -592,7 +594,7 @@ elif page == "💰 Price Prediction":
                 feats = make_features(row, vocab)
 
                 price = round50(float(reg_model.predict(feats)[0]))
-                band = clf_model.predict(feats)[0]
+                band = predict_band(clf_model, feats)[0]
 
                 result = scale_for_group(price, persons, mae)
 
@@ -905,7 +907,7 @@ elif page == "📊 Model Insights":
 
     with st.expander("Regression"):
         st.write("Regression models estimate the restaurant price for two people.")
-        st.latex(r"Total = PriceForTwo \\times \\frac{Persons}{2}")
+        st.latex(r"Total = PriceForTwo \times \frac{Persons}{2}")
 
     with st.expander("Classification"):
         st.write("Classification predicts a restaurant price segment.")

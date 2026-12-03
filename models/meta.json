@@ -66,20 +66,46 @@
     "Wine"
   ],
   "regressor": {
-    "name": "KNN Regressor",
+    "name": "Stacking Regressor",
     "params": {
-      "n_neighbors": 3,
-      "weights": "distance"
+      "members": [
+        [
+          "Random Forest",
+          {
+            "n_estimators": 200,
+            "min_samples_leaf": 2,
+            "max_features": 0.5,
+            "max_depth": null
+          }
+        ],
+        [
+          "KNN Regressor",
+          {
+            "n_neighbors": 3,
+            "weights": "distance"
+          }
+        ],
+        [
+          "Decision Tree Regressor",
+          {
+            "max_depth": null,
+            "min_samples_leaf": 3
+          }
+        ]
+      ]
     }
   },
   "classifier": {
-    "name": "KNN Classifier",
+    "name": "Random Forest",
     "params": {
-      "n_neighbors": 5,
-      "weights": "distance"
+      "n_estimators": 200,
+      "min_samples_leaf": 1,
+      "max_features": "sqrt",
+      "max_depth": null,
+      "class_weight": null
     }
   },
-  "reg_mae": 168.27574622815695,
+  "reg_mae": 158.0990090386822,
   "baseline": {
     "MAE": 696.0212201591512,
     "RMSE": 850.713540418547,
@@ -87,78 +113,331 @@
   },
   "regression_results": [
     {
+      "Family": "Ensemble",
+      "Model": "Stacking Regressor",
+      "Best settings": "members: Random Forest, KNN Regressor, Decision Tree Regressor",
+      "Default CV MAE": null,
+      "Tuned CV MAE": 158.7735867941,
+      "CV std": 6.1672407631,
+      "Train MAE": 74.0308071357,
+      "Test MAE": 161.9199772322,
+      "Test RMSE": 254.6400714774,
+      "Test R2": 0.9076076149,
+      "Time (s)": 39.0236502
+    },
+    {
+      "Family": "Ensemble",
+      "Model": "Voting Regressor",
+      "Best settings": "members: Random Forest, KNN Regressor, Decision Tree Regressor",
+      "Default CV MAE": null,
+      "Tuned CV MAE": 159.4775002062,
+      "CV std": 7.5421485235,
+      "Train MAE": 74.4962013758,
+      "Test MAE": 162.8628461594,
+      "Test RMSE": 262.3771858819,
+      "Test R2": 0.9019077214,
+      "Time (s)": 8.1495526
+    },
+    {
+      "Family": "Bagging",
+      "Model": "Random Forest",
+      "Best settings": "{'n_estimators': 200, 'min_samples_leaf': 2, 'max_features': 0.5, 'max_depth': None}",
+      "Default CV MAE": 167.0661129568,
+      "Tuned CV MAE": 165.2191933236,
+      "CV std": 4.7166734304,
+      "Train MAE": 115.6367078434,
+      "Test MAE": 161.5400168484,
+      "Test RMSE": 252.3109415878,
+      "Test R2": 0.9092900657,
+      "Time (s)": 18.7926902
+    },
+    {
+      "Family": "Distance-based",
       "Model": "KNN Regressor",
       "Best settings": "{'n_neighbors': 3, 'weights': 'distance'}",
-      "CV MAE": 166.4654869016,
-      "Test MAE": 165.8594598868,
-      "Test RMSE": 266.7387699563,
-      "Test R2": 0.8986193732
+      "Default CV MAE": 171.5083056478,
+      "Tuned CV MAE": 166.4654869016,
+      "CV std": 5.7367939189,
+      "Train MAE": 1.5511e-06,
+      "Test MAE": 171.5720010343,
+      "Test RMSE": 275.6793995558,
+      "Test R2": 0.8917092624,
+      "Time (s)": 2.5487507
     },
     {
+      "Family": "Single tree",
       "Model": "Decision Tree Regressor",
       "Best settings": "{'max_depth': None, 'min_samples_leaf': 3}",
-      "CV MAE": 174.8074349976,
+      "Default CV MAE": 191.7275747508,
+      "Tuned CV MAE": 174.8074349976,
+      "CV std": 7.6626375388,
+      "Train MAE": 116.6625701725,
       "Test MAE": 173.5306838755,
       "Test RMSE": 298.9075887732,
-      "Test R2": 0.8726917448
+      "Test R2": 0.8726917448,
+      "Time (s)": 1.8765042
     },
     {
+      "Family": "Boosting",
+      "Model": "XGBoost",
+      "Best settings": "{'subsample': 0.7, 'reg_lambda': 5, 'n_estimators': 600, 'max_depth': 7, 'learning_rate': 0.05, 'colsample_bytree': 0.6}",
+      "Default CV MAE": 186.1984175153,
+      "Tuned CV MAE": 175.5640848762,
+      "CV std": 7.8939591019,
+      "Train MAE": 83.1455869453,
+      "Test MAE": 166.0840870582,
+      "Test RMSE": 248.0677256662,
+      "Test R2": 0.9123154225,
+      "Time (s)": 15.8253391
+    },
+    {
+      "Family": "Boosting",
+      "Model": "Gradient Boosting",
+      "Best settings": "{'subsample': 0.7, 'n_estimators': 400, 'min_samples_leaf': 5, 'max_depth': 6, 'learning_rate': 0.1}",
+      "Default CV MAE": 225.5037359724,
+      "Tuned CV MAE": 179.454237571,
+      "CV std": 9.3140988669,
+      "Train MAE": 98.5689093826,
+      "Test MAE": 176.0955705704,
+      "Test RMSE": 270.0650576367,
+      "Test R2": 0.8960751331,
+      "Time (s)": 69.0934306
+    },
+    {
+      "Family": "Kernel",
+      "Model": "SVR",
+      "Best settings": "{'gamma': 'scale', 'epsilon': 10, 'C': 1000}",
+      "Default CV MAE": 652.9702325063,
+      "Tuned CV MAE": 183.2027479529,
+      "CV std": 7.4335235271,
+      "Train MAE": 59.22107499,
+      "Test MAE": 171.2304188801,
+      "Test RMSE": 254.55297819,
+      "Test R2": 0.9076708051,
+      "Time (s)": 12.5713787
+    },
+    {
+      "Family": "Linear",
+      "Model": "Lasso Regression",
+      "Best settings": "{'alpha': 0.1}",
+      "Default CV MAE": 255.7057440028,
+      "Tuned CV MAE": 255.0458132485,
+      "CV std": 4.900243436,
+      "Train MAE": 223.4820082858,
+      "Test MAE": 244.9384376396,
+      "Test RMSE": 321.2443651262,
+      "Test R2": 0.8529538288,
+      "Time (s)": 2.9706463999
+    },
+    {
+      "Family": "Linear",
       "Model": "Ridge Regression",
       "Best settings": "{'alpha': 1}",
-      "CV MAE": 255.2170275419,
+      "Default CV MAE": 255.2170275419,
+      "Tuned CV MAE": 255.2170275419,
+      "CV std": 4.5107464708,
+      "Train MAE": 224.7459559062,
       "Test MAE": 244.8247304428,
       "Test RMSE": 320.8775443916,
-      "Test R2": 0.8532894536
+      "Test R2": 0.8532894536,
+      "Time (s)": 0.941325
     },
     {
+      "Family": "Linear",
       "Model": "Linear Regression",
       "Best settings": "-",
-      "CV MAE": 255.3639831706,
+      "Default CV MAE": 255.3639831706,
+      "Tuned CV MAE": 255.3639831706,
+      "CV std": 5.756864406,
+      "Train MAE": 221.9259331273,
       "Test MAE": 244.1742875301,
       "Test RMSE": 321.3268746139,
-      "Test R2": 0.8528782835
+      "Test R2": 0.8528782835,
+      "Time (s)": 5.1160779
     },
     {
+      "Family": "Linear",
       "Model": "Polynomial Regression",
       "Best settings": "{'degree': 2}",
-      "CV MAE": 255.4013022565,
+      "Default CV MAE": 255.4013022565,
+      "Tuned CV MAE": 255.4013022565,
+      "CV std": 5.591167671,
+      "Train MAE": 221.0679874122,
       "Test MAE": 243.0542353926,
       "Test RMSE": 319.9009378875,
-      "Test R2": 0.8541811361
+      "Test R2": 0.8541811361,
+      "Time (s)": 0.9964794
+    },
+    {
+      "Family": "Linear",
+      "Model": "ElasticNet",
+      "Best settings": "{'alpha': 0.01, 'l1_ratio': 0.8}",
+      "Default CV MAE": 460.1909497064,
+      "Tuned CV MAE": 255.559178947,
+      "CV std": 4.5959847233,
+      "Train MAE": 228.0956175485,
+      "Test MAE": 246.0255407215,
+      "Test RMSE": 322.4251024884,
+      "Test R2": 0.8518709025,
+      "Time (s)": 2.2508636001
+    },
+    {
+      "Family": "Boosting",
+      "Model": "AdaBoost",
+      "Best settings": "{'n_estimators': 50, 'loss': 'linear', 'learning_rate': 0.1}",
+      "Default CV MAE": 401.6449469673,
+      "Tuned CV MAE": 361.4137240514,
+      "CV std": 14.0187122327,
+      "Train MAE": 357.8563461085,
+      "Test MAE": 345.6079151391,
+      "Test RMSE": 455.2073813947,
+      "Test R2": 0.704742271,
+      "Time (s)": 16.452524
     }
   ],
   "classification_results": [
     {
+      "Family": "Bagging",
+      "Model": "Random Forest",
+      "Best settings": "{'n_estimators': 200, 'min_samples_leaf': 1, 'max_features': 'sqrt', 'max_depth': None, 'class_weight': None}",
+      "Default CV F1": 0.838142882,
+      "Tuned CV F1": 0.8398817422,
+      "CV std": 0.015306051,
+      "Train accuracy": 1.0,
+      "Test accuracy": 0.8355437666,
+      "Test macro-F1": 0.832831506,
+      "Within-1-band acc.": 1.0,
+      "Time (s)": 35.3940939
+    },
+    {
+      "Family": "Ensemble",
+      "Model": "Stacking Classifier",
+      "Best settings": "members: Random Forest, XGBoost, Gradient Boosting",
+      "Default CV F1": null,
+      "Tuned CV F1": 0.8383603313,
+      "CV std": 0.0126469246,
+      "Train accuracy": 0.9946843854,
+      "Test accuracy": 0.8461538462,
+      "Test macro-F1": 0.8416833451,
+      "Within-1-band acc.": 1.0,
+      "Time (s)": 75.0507428
+    },
+    {
+      "Family": "Ensemble",
+      "Model": "Voting Classifier",
+      "Best settings": "members: Random Forest, XGBoost, Gradient Boosting",
+      "Default CV F1": null,
+      "Tuned CV F1": 0.8379589556,
+      "CV std": 0.0213889909,
+      "Train accuracy": 0.961461794,
+      "Test accuracy": 0.8408488064,
+      "Test macro-F1": 0.8367486435,
+      "Within-1-band acc.": 1.0,
+      "Time (s)": 14.942864
+    },
+    {
+      "Family": "Boosting",
+      "Model": "XGBoost",
+      "Best settings": "{'subsample': 0.7, 'reg_lambda': 5, 'n_estimators': 600, 'max_depth': 7, 'learning_rate': 0.05, 'colsample_bytree': 0.6}",
+      "Default CV F1": 0.8266854801,
+      "Tuned CV F1": 0.8360550314,
+      "CV std": 0.0101667625,
+      "Train accuracy": 0.9475083056,
+      "Test accuracy": 0.8541114058,
+      "Test macro-F1": 0.845078104,
+      "Within-1-band acc.": 0.9973474801,
+      "Time (s)": 31.5102576
+    },
+    {
+      "Family": "Boosting",
+      "Model": "Gradient Boosting",
+      "Best settings": "{'subsample': 0.7, 'n_estimators': 100, 'max_depth': 5, 'learning_rate': 0.03}",
+      "Default CV F1": 0.8247283355,
+      "Tuned CV F1": 0.8326706445,
+      "CV std": 0.0266085511,
+      "Train accuracy": 0.9196013289,
+      "Test accuracy": 0.8275862069,
+      "Test macro-F1": 0.8199728747,
+      "Within-1-band acc.": 1.0,
+      "Time (s)": 101.163974
+    },
+    {
+      "Family": "Distance-based",
       "Model": "KNN Classifier",
       "Best settings": "{'n_neighbors': 5, 'weights': 'distance'}",
-      "CV macro-F1": 0.8143400282,
-      "Test accuracy": 0.8541114058,
-      "Test macro-F1": 0.8410886909,
-      "Within-1-band acc.": 0.9946949602
+      "Default CV F1": 0.8318768929,
+      "Tuned CV F1": 0.8320999928,
+      "CV std": 0.0168828547,
+      "Train accuracy": 1.0,
+      "Test accuracy": 0.848806366,
+      "Test macro-F1": 0.8407098112,
+      "Within-1-band acc.": 1.0,
+      "Time (s)": 0.9581574
     },
     {
+      "Family": "Single tree",
       "Model": "Decision Tree Classifier",
-      "Best settings": "{'criterion': 'entropy', 'max_depth': None, 'min_samples_leaf': 1}",
-      "CV macro-F1": 0.8117017935,
-      "Test accuracy": 0.8169761273,
-      "Test macro-F1": 0.8005634081,
-      "Within-1-band acc.": 0.9920424403
+      "Best settings": "{'criterion': 'gini', 'max_depth': None, 'min_samples_leaf': 5}",
+      "Default CV F1": 0.791166438,
+      "Tuned CV F1": 0.8312833646,
+      "CV std": 0.0236850078,
+      "Train accuracy": 0.8830564784,
+      "Test accuracy": 0.8381962865,
+      "Test macro-F1": 0.8305917365,
+      "Within-1-band acc.": 0.9946949602,
+      "Time (s)": 6.8735385
     },
     {
+      "Family": "Kernel",
+      "Model": "SVC",
+      "Best settings": "{'gamma': 'scale', 'class_weight': 'balanced', 'C': 100}",
+      "Default CV F1": 0.825054121,
+      "Tuned CV F1": 0.825500418,
+      "CV std": 0.0205921165,
+      "Train accuracy": 0.9993355482,
+      "Test accuracy": 0.8567639257,
+      "Test macro-F1": 0.8477314538,
+      "Within-1-band acc.": 0.9973474801,
+      "Time (s)": 6.2990292
+    },
+    {
+      "Family": "Linear",
       "Model": "Logistic Regression",
-      "Best settings": "{'C': 1}",
-      "CV macro-F1": 0.7865074882,
-      "Test accuracy": 0.8328912467,
-      "Test macro-F1": 0.8113619208,
-      "Within-1-band acc.": 0.9920424403
+      "Best settings": "{'C': 10}",
+      "Default CV F1": 0.8085994012,
+      "Tuned CV F1": 0.8122356896,
+      "CV std": 0.019377507,
+      "Train accuracy": 0.9176079734,
+      "Test accuracy": 0.824933687,
+      "Test macro-F1": 0.8074862443,
+      "Within-1-band acc.": 0.9946949602,
+      "Time (s)": 0.9132867
     },
     {
+      "Family": "Probabilistic",
       "Model": "Naive Bayes",
-      "Best settings": "{'alpha': 1.0}",
-      "CV macro-F1": 0.7827232013,
-      "Test accuracy": 0.8143236074,
-      "Test macro-F1": 0.7804727417,
-      "Within-1-band acc.": 0.9946949602
+      "Best settings": "{'alpha': 2.0}",
+      "Default CV F1": 0.7777070966,
+      "Tuned CV F1": 0.7838580601,
+      "CV std": 0.0059767676,
+      "Train accuracy": 0.8272425249,
+      "Test accuracy": 0.8090185676,
+      "Test macro-F1": 0.7930174636,
+      "Within-1-band acc.": 0.9973474801,
+      "Time (s)": 0.4384701
+    },
+    {
+      "Family": "Boosting",
+      "Model": "AdaBoost",
+      "Best settings": "{'n_estimators': 300, 'learning_rate': 0.5}",
+      "Default CV F1": 0.6636921094,
+      "Tuned CV F1": 0.7161487658,
+      "CV std": 0.025502519,
+      "Train accuracy": 0.7534883721,
+      "Test accuracy": 0.7400530504,
+      "Test macro-F1": 0.7245514148,
+      "Within-1-band acc.": 0.9946949602,
+      "Time (s)": 24.7275729
     }
   ],
   "options": {

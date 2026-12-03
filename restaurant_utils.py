@@ -9,14 +9,27 @@ from collections import Counter
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
+from sklearn.ensemble import (AdaBoostClassifier, AdaBoostRegressor,
+                              GradientBoostingClassifier, GradientBoostingRegressor,
+                              RandomForestClassifier, RandomForestRegressor,
+                              StackingClassifier, StackingRegressor,
+                              VotingClassifier, VotingRegressor)
 from sklearn.impute import SimpleImputer
-from sklearn.linear_model import LinearRegression, LogisticRegression, Ridge
+from sklearn.linear_model import (ElasticNet, Lasso, LinearRegression,
+                                  LogisticRegression, Ridge)
 from sklearn.naive_bayes import MultinomialNB
 from sklearn.neighbors import KNeighborsClassifier, KNeighborsRegressor
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import (KBinsDiscretizer, OneHotEncoder,
                                    PolynomialFeatures, StandardScaler)
+from sklearn.svm import SVC, SVR
 from sklearn.tree import DecisionTreeClassifier, DecisionTreeRegressor
+
+try:                                   # XGBoost is optional: pip install xgboost
+    from xgboost import XGBClassifier, XGBRegressor
+    HAS_XGB = True
+except ImportError:
+    HAS_XGB = False
 
 RANDOM_STATE = 42
 
@@ -34,6 +47,8 @@ BAND_TEXT = {
     "Premium": "Rs 1,401 - 2,400 for two",
     "Luxury": "above Rs 2,400 for two",
 }
+
+BAND_TO_CODE = {b: i for i, b in enumerate(BAND_LABELS)}   # classifiers are trained on 0..3
 
 CUISINE_FIXES = {
     "Continenta": "Continental", "Burger": "Burgers", "Kebab": "Kebabs",
@@ -250,36 +265,81 @@ def recommend_restaurants(df, total_budget, persons, areas=None, cuisines=None,
 
 
 # ----------------------------------------------------------------------------
-# 6. Model registry (so the app can rebuild the exact same models)
+# 6. Model registry (so the notebook AND the app build exactly the same models)
 # ----------------------------------------------------------------------------
+# name: (preprocessing kind, estimator factory)
+REG_MODELS = {
+    "Linear Regression":       ("linear", lambda: LinearRegression()),
+    "Ridge Regression":        ("linear", lambda: Ridge()),
+    "Lasso Regression":        ("linear", lambda: Lasso(max_iter=20000)),
+    "ElasticNet":              ("linear", lambda: ElasticNet(max_iter=20000)),
+    "Polynomial Regression":   ("poly",   lambda: LinearRegression()),
+    "KNN Regressor":           ("knn",    lambda: KNeighborsRegressor()),
+    "SVR":                     ("knn",    lambda: SVR()),          # needs scaled inputs
+    "Decision Tree Regressor": ("tree",   lambda: DecisionTreeRegressor(random_state=RANDOM_STATE)),
+    "Random Forest":           ("tree",   lambda: RandomForestRegressor(random_state=RANDOM_STATE)),
+    "AdaBoost":                ("tree",   lambda: AdaBoostRegressor(random_state=RANDOM_STATE)),
+    "Gradient Boosting":       ("tree",   lambda: GradientBoostingRegressor(random_state=RANDOM_STATE)),
+}
+CLF_MODELS = {
+    "Logistic Regression":      ("linear", lambda: LogisticRegression(max_iter=3000)),
+    "KNN Classifier":           ("knn",    lambda: KNeighborsClassifier()),
+    "Naive Bayes":              ("nb",     lambda: MultinomialNB()),
+    "SVC":                      ("knn",    lambda: SVC()),
+    "Decision Tree Classifier": ("tree",   lambda: DecisionTreeClassifier(random_state=RANDOM_STATE)),
+    "Random Forest":            ("tree",   lambda: RandomForestClassifier(random_state=RANDOM_STATE)),
+    "AdaBoost":                 ("tree",   lambda: AdaBoostClassifier(random_state=RANDOM_STATE)),
+    "Gradient Boosting":        ("tree",   lambda: GradientBoostingClassifier(random_state=RANDOM_STATE)),
+}
+if HAS_XGB:
+    REG_MODELS["XGBoost"] = ("tree", lambda: XGBRegressor(random_state=RANDOM_STATE, tree_method="hist"))
+    CLF_MODELS["XGBoost"] = ("tree", lambda: XGBClassifier(random_state=RANDOM_STATE, tree_method="hist"))
+
+REG_FAMILY = {
+    "Linear Regression": "Linear", "Ridge Regression": "Linear", "Lasso Regression": "Linear",
+    "ElasticNet": "Linear", "Polynomial Regression": "Linear", "KNN Regressor": "Distance-based",
+    "SVR": "Kernel", "Decision Tree Regressor": "Single tree", "Random Forest": "Bagging",
+    "AdaBoost": "Boosting", "Gradient Boosting": "Boosting", "XGBoost": "Boosting",
+    "Voting Regressor": "Ensemble", "Stacking Regressor": "Ensemble",
+}
+CLF_FAMILY = {
+    "Logistic Regression": "Linear", "KNN Classifier": "Distance-based", "Naive Bayes": "Probabilistic",
+    "SVC": "Kernel", "Decision Tree Classifier": "Single tree", "Random Forest": "Bagging",
+    "AdaBoost": "Boosting", "Gradient Boosting": "Boosting", "XGBoost": "Boosting",
+    "Voting Classifier": "Ensemble", "Stacking Classifier": "Ensemble",
+}
+
+
+def _apply_params(pipe, params):
+    """params like {'n_estimators': 200} -> set on the final estimator of the pipeline."""
+    if params:
+        pipe.set_params(**{"model__" + k: v for k, v in params.items()})
+    return pipe
+
+
 def build_regressor(name, params, vocab):
     p = dict(params or {})
-    if name == "Linear Regression":
-        return make_pipeline("linear", LinearRegression(), vocab)
-    if name == "Ridge Regression":
-        return make_pipeline("linear", Ridge(**p), vocab)
+    if name in ("Voting Regressor", "Stacking Regressor"):
+        members = [(n, build_regressor(n, mp, vocab)) for n, mp in p["members"]]
+        if name == "Voting Regressor":
+            return VotingRegressor(members)
+        return StackingRegressor(members, final_estimator=Ridge(alpha=1.0), cv=5)
+    kind, factory = REG_MODELS[name]
+    pipe = make_pipeline(kind, factory(), vocab)
     if name == "Polynomial Regression":
-        pipe = make_pipeline("poly", LinearRegression(), vocab)
-        pipe.set_params(prep__num__poly__degree=int(p.get("degree", 2)))
-        return pipe
-    if name == "Decision Tree Regressor":
-        return make_pipeline("tree", DecisionTreeRegressor(random_state=RANDOM_STATE, **p), vocab)
-    if name == "KNN Regressor":
-        return make_pipeline("knn", KNeighborsRegressor(**p), vocab)
-    raise ValueError("Unknown regressor: " + name)
+        pipe.set_params(prep__num__poly__degree=int(p.pop("degree", 2)))
+    return _apply_params(pipe, p)
 
 
 def build_classifier(name, params, vocab):
     p = dict(params or {})
-    if name == "Decision Tree Classifier":
-        return make_pipeline("tree", DecisionTreeClassifier(random_state=RANDOM_STATE, **p), vocab)
-    if name == "KNN Classifier":
-        return make_pipeline("knn", KNeighborsClassifier(**p), vocab)
-    if name == "Naive Bayes":
-        return make_pipeline("nb", MultinomialNB(**p), vocab)
-    if name == "Logistic Regression":
-        return make_pipeline("linear", LogisticRegression(max_iter=3000, **p), vocab)
-    raise ValueError("Unknown classifier: " + name)
+    if name in ("Voting Classifier", "Stacking Classifier"):
+        members = [(n, build_classifier(n, mp, vocab)) for n, mp in p["members"]]
+        if name == "Voting Classifier":
+            return VotingClassifier(members, voting="hard")
+        return StackingClassifier(members, final_estimator=LogisticRegression(max_iter=3000), cv=5)
+    kind, factory = CLF_MODELS[name]
+    return _apply_params(make_pipeline(kind, factory(), vocab), p)
 
 
 def clean_params(best_params):
@@ -292,6 +352,11 @@ def clean_params(best_params):
     return out
 
 
+def predict_band(clf, X):
+    """Classifiers are trained on codes 0..3; this returns the band names."""
+    return [BAND_LABELS[int(c)] for c in clf.predict(X)]
+
+
 def train_final_models(df, meta):
     """Fit the chosen regressor and classifier on ALL clean data."""
     vocab = meta["cuisine_vocab"]
@@ -299,5 +364,5 @@ def train_final_models(df, meta):
     reg = build_regressor(meta["regressor"]["name"], meta["regressor"]["params"], vocab)
     clf = build_classifier(meta["classifier"]["name"], meta["classifier"]["params"], vocab)
     reg.fit(X, df["price_for_two"])
-    clf.fit(X, df["price_band"])
+    clf.fit(X, df["price_band"].map(BAND_TO_CODE))
     return reg, clf
